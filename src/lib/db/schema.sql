@@ -544,3 +544,7 @@ create table if not exists plenty_settings (
 alter table plenty_households alter column user_id drop not null;
 alter table plenty_pantries add column if not exists giving_mode text not null default 'own';
 alter table plenty_allies add column if not exists operator_pantry_id uuid;
+
+-- IANA time zone for pickup times (e.g. America/New_York). Null means the default.
+alter table plenty_pantries add column if not exists timezone text;
+alter table plenty_locations add column if not exists timezone text;
