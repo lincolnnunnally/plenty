@@ -8,6 +8,7 @@ import { donorPickupContact } from "@/lib/pickup-contact";
 import { pickupDeliverLine } from "@/lib/pickup-routes";
 import { composePickupAttention, formatEasternWhen } from "@/lib/pickup-watch";
 import { parseZonedDateTime, resolvePickupTimeZone } from "@/lib/schedule";
+import { givingFood, NOT_GIVING_FOOD_MESSAGE } from "@/lib/food-status";
 
 export const dynamic = "force-dynamic";
 
@@ -158,6 +159,8 @@ export async function POST(request: Request) {
   const address = str(body.address);
   if (!address) return fail("We need an address.");
   const steward = await requireStewardFor(pantry.id);
+  // Lincoln, 2026-12-22: Plenty is not giving out food. A neighbor cannot ask for a delivery we cannot make.
+  if (kind === "household_delivery" && steward.error && !givingFood()) return fail(NOT_GIVING_FOOD_MESSAGE, 409);
   const mine = await householdForUser(pantry.id, user.id);
   const householdId =
     kind === "household_delivery"

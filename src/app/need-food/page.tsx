@@ -9,12 +9,15 @@ import { passUrl } from "@/lib/pass";
 import { readLang, t } from "@/lib/i18n";
 import { pageMeta, serviceJsonLd } from "@/lib/seo";
 import { JsonLd } from "@/components/json-ld";
+import { givingFood } from "@/lib/food-status";
 
 
 export const dynamic = "force-dynamic";
-const TITLE = "Free Groceries in Vidalia, GA — No Income Test";
-const DESCRIPTION =
-  "Get free groceries at the Plenty food pantry in Vidalia, Georgia. No income test. Register once, come through the line with your pass, or ask for a delivery.";
+const OPEN = givingFood();
+const TITLE = OPEN ? "Free Groceries in Vidalia, GA — No Income Test" : "Need Food in Vidalia or Lyons, GA? Pantries Open Now";
+const DESCRIPTION = OPEN
+  ? "Get free groceries at the Plenty food pantry in Vidalia, Georgia. No income test. Register once, come through the line with your pass, or ask for a delivery."
+  : "Plenty is not giving out food yet. See the food pantries open now in Vidalia and Lyons, Georgia, checked in person, or call 211.";
 export const metadata = pageMeta(TITLE, DESCRIPTION, "/need-food");
 
 export default async function NeedFoodPage() {
@@ -33,11 +36,18 @@ export default async function NeedFoodPage() {
 
   return (
     <main className="shell">
-      <JsonLd data={serviceJsonLd({ name: "Free groceries", description: DESCRIPTION, path: "/need-food", serviceType: "Food pantry", audience: "Anyone in Vidalia who needs groceries", free: true })} />
+      {OPEN ? <JsonLd data={serviceJsonLd({ name: "Free groceries", description: DESCRIPTION, path: "/need-food", serviceType: "Food pantry", audience: "Anyone in Vidalia who needs groceries", free: true })} /> : null}
       <p className="eyebrow">{t(lang, "getFood")}</p>
-      <h1>{t(lang, "needTitle")}</h1>
-      <p className="lede">{t(lang, "needLede")}</p>
-      {pantry?.hours_text ? <p className="note">{pantry.hours_text}{pantry.address ? ` · ${pantry.address}` : ""}</p> : null}
+      <h1>{t(lang, OPEN ? "needTitle" : "closedTitle")}</h1>
+      <p className="lede">{t(lang, OPEN ? "needLede" : "closedLede")}</p>
+      {OPEN && pantry?.hours_text ? <p className="note">{pantry.hours_text}{pantry.address ? ` · ${pantry.address}` : ""}</p> : null}
+      {!OPEN ? (
+        <section className="panel">
+          <a className="button primary" href="/around">{t(lang, "closedFind")}</a>
+          <p style={{ marginTop: 16 }}><a href="tel:211">{t(lang, "closed211")}</a></p>
+          <p className="note">{t(lang, "closedNotify")}</p>
+        </section>
+      ) : null}
 
       {!user ? (
         <section className="panel">
@@ -54,7 +64,11 @@ export default async function NeedFoodPage() {
               <label className="field"><span>Phone</span><input className="input" name="phone" defaultValue={household?.phone || ""} /></label>
             </div>
             <label className="field"><span>Allergies / notes</span><input className="input" name="dietaryNotes" defaultValue={household?.dietary_notes || ""} /></label>
-            <label className="field"><span>Address (if you need delivery)</span><input className="input" name="address" defaultValue={household?.address || ""} /></label>
+            {OPEN ? (
+              <label className="field"><span>Address (if you need delivery)</span><input className="input" name="address" defaultValue={household?.address || ""} /></label>
+            ) : (
+              <input type="hidden" name="address" value={household?.address || ""} />
+            )}
             <div className="grid">
               <label className="field"><span>City</span><input className="input" name="city" defaultValue={household?.city || pantry?.city || "Vidalia"} /></label>
               <label className="field"><span>ZIP</span><input className="input" name="zip" defaultValue={household?.zip || pantry?.zip || ""} /></label>
@@ -62,12 +76,21 @@ export default async function NeedFoodPage() {
             <input type="hidden" name="email" value={household?.email || user.email} />
             <input type="hidden" name="state" value={household?.state || pantry?.state || "GA"} />
             <input type="hidden" name="adultsCount" value={String(household?.adults_count || 1)} />
-            <label className="check"><input type="checkbox" name="deliveryOk" defaultChecked={household?.delivery_ok} /> I may need food brought to me</label>
-            <label className="check"><input type="checkbox" name="porchLeaveOk" defaultChecked={household?.porch_leave_ok} /> OK to leave on the porch</label>
+            {OPEN ? (
+              <>
+                <label className="check"><input type="checkbox" name="deliveryOk" defaultChecked={household?.delivery_ok} /> I may need food brought to me</label>
+                <label className="check"><input type="checkbox" name="porchLeaveOk" defaultChecked={household?.porch_leave_ok} /> OK to leave on the porch</label>
+              </>
+            ) : (
+              <>
+                {household?.delivery_ok ? <input type="hidden" name="deliveryOk" value="on" /> : null}
+                {household?.porch_leave_ok ? <input type="hidden" name="porchLeaveOk" value="on" /> : null}
+              </>
+            )}
             <label className="check"><input type="checkbox" name="reachOk" defaultChecked={household?.reach_ok} /> Text me about deliveries and the line (not ads)</label>
           </PostForm>
 
-          {household && pass ? (
+          {OPEN && household && pass ? (
             <div style={{ marginTop: 20 }}>
               <h3>Your line pass</h3>
               <p className="note">We scan this. It shows who you are and if handling is already paid.</p>
@@ -77,11 +100,11 @@ export default async function NeedFoodPage() {
             </div>
           ) : null}
 
-          {household && !waiverOk ? (
+          {OPEN && household && !waiverOk ? (
             <p style={{ marginTop: 16 }}>Sign the short food agreement so stores can keep giving. <a className="button" href="/waiver">Sign</a></p>
           ) : null}
 
-          {household ? (
+          {OPEN && household ? (
             <>
               <h3 style={{ marginTop: 24 }}>{pantry?.visit_style === "appointment" ? "Ask for a time" : "Need a delivery?"}</h3>
               {pantry?.visit_style === "appointment" ? <p className="note">This pantry asks people to set a time. Food is still free if you walk in.</p> : null}
@@ -104,7 +127,7 @@ export default async function NeedFoodPage() {
             </>
           ) : null}
 
-          {storeCards.length ? (
+          {OPEN && storeCards.length ? (
             <div style={{ marginTop: 24 }}>
               <h3>Store bag</h3>
               {storeCards.map((card) => (
@@ -119,7 +142,7 @@ export default async function NeedFoodPage() {
         </section>
       )}
 
-      {available.length ? (
+      {OPEN && available.length ? (
         <section className="panel">
           <h2>This week</h2>
           <ul>{available.map((item) => <li key={item.id}>{item.name}</li>)}</ul>
