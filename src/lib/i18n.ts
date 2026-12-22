@@ -111,7 +111,15 @@ export const MESSAGES = {
     call: "Call",
     claimPantry: "This is my pantry",
     closedMoved: "Closed or moved",
-    callHours: "Call for hours."
+    callHours: "Call for hours.",
+    closedEyebrow: "Plenty food pantry · Vidalia, Georgia",
+    closedTitle: "Plenty is not giving out food yet.",
+    closedLede: "We do not have food to give right now, so we cannot take you through a line or bring groceries. These pantries are open now in Vidalia and Lyons. A Plenty volunteer walked in and saw them.",
+    closedFind: "Food pantries open now",
+    closed211: "Or call 211, any time. They know who has food this week.",
+    closedNotify: "Want a text when Plenty opens? Sign in, save your household and check “Text me”.",
+    homeClosedLede: "We are getting ready and do not have food to give yet. Need food today? We list the pantries open now in Vidalia and Lyons.",
+    homeClosedCard: "Plenty is not giving out food yet. See the pantries open now in Vidalia and Lyons, or call 211."
   },
   es: {
     langName: "Español",
@@ -223,7 +231,15 @@ export const MESSAGES = {
     call: "Llamar",
     claimPantry: "Esta es mi despensa",
     closedMoved: "Cerrada o se mudó",
-    callHours: "Llame para el horario."
+    callHours: "Llame para el horario.",
+    closedEyebrow: "Despensa de comida Plenty · Vidalia, Georgia",
+    closedTitle: "Plenty todavía no está dando comida.",
+    closedLede: "Ahora no tenemos comida para dar, así que no podemos atenderle en una fila ni llevar comida a su casa. Estas despensas están abiertas ahora en Vidalia y Lyons. Un voluntario de Plenty fue en persona y las vio.",
+    closedFind: "Despensas abiertas ahora",
+    closed211: "O llame al 211, a cualquier hora. Saben quién tiene comida esta semana.",
+    closedNotify: "¿Quiere un mensaje cuando Plenty abra? Inicie sesión, guarde su familia y marque “Text me”.",
+    homeClosedLede: "Nos estamos preparando y todavía no tenemos comida para dar. ¿Necesita comida hoy? Mostramos las despensas abiertas ahora en Vidalia y Lyons.",
+    homeClosedCard: "Plenty todavía no está dando comida. Vea las despensas abiertas ahora en Vidalia y Lyons, o llame al 211."
   }
 } as const;
 

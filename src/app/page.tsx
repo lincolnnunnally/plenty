@@ -4,10 +4,16 @@ import { availableThisWeek, getDefaultPantry, weNeedList } from "@/lib/db/querie
 import { readLang, t, type MsgKey } from "@/lib/i18n";
 import { HOME_DESCRIPTION, pageMeta, serviceJsonLd } from "@/lib/seo";
 import { JsonLd } from "@/components/json-ld";
+import { givingFood } from "@/lib/food-status";
 
 
 export const dynamic = "force-dynamic";
-export const metadata = pageMeta("Plenty Food Pantry — Free Groceries in Vidalia, GA", HOME_DESCRIPTION, "/", { absoluteTitle: true });
+const OPEN = givingFood();
+const CLOSED_DESCRIPTION =
+  "Plenty is a food pantry getting started in Vidalia, Georgia. It is not giving out food yet. See the pantries open now in Vidalia and Lyons, volunteer, or give.";
+export const metadata = OPEN
+  ? pageMeta("Plenty Food Pantry — Free Groceries in Vidalia, GA", HOME_DESCRIPTION, "/", { absoluteTitle: true })
+  : pageMeta("Plenty Food Pantry — Vidalia, GA", CLOSED_DESCRIPTION, "/", { absoluteTitle: true });
 
 export default async function HomePage() {
   const user = await getCurrentUser().catch(() => null);
@@ -26,14 +32,14 @@ export default async function HomePage() {
         <img src="/home/hero.jpg" alt={L("homeHeroAlt")} fetchPriority="high" />
         <div className="home-wrap">
           <p className="home-eyebrow">{L("homeEyebrow")}</p>
-          <h1>{L("homeTitle")}</h1>
-          <p className="home-hero-lede">{L("homeHeroLede")}</p>
+          <h1>{L(OPEN ? "homeTitle" : "closedTitle")}</h1>
+          <p className="home-hero-lede">{L(OPEN ? "homeHeroLede" : "homeClosedLede")}</p>
           <div className="home-ctas">
-            <a className="home-btn" href="/need-food">{L("homeGet")}</a>
+            {OPEN ? <a className="home-btn" href="/need-food">{L("homeGet")}</a> : <a className="home-btn" href="/around">{L("closedFind")}</a>}
             <a className="home-tlink" href="/volunteer">{L("homeOrVolunteer")}</a>
           </div>
           {user ? <p className="home-signed">{L("homeSignedInAs")} {user.name}. <a href="/account">{L("account")}</a></p> : null}
-          {hours || address ? (
+          {OPEN && (hours || address) ? (
             <p className="home-signed">
               {hours ? hours : null}
               {hours && address ? " · " : null}
@@ -66,8 +72,8 @@ export default async function HomePage() {
             <article className="home-card">
               <div className="home-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 8h14l-1.5 12h-11z" /><path d="M9 8a3 3 0 0 1 6 0" /></svg></div>
               <h3>{L("homeCardFoodTitle")}</h3>
-              <p>{L("homeCardFoodBody")}</p>
-              <a className="home-btn sm" href="/need-food">{L("homeCardFoodCta")}</a>
+              <p>{L(OPEN ? "homeCardFoodBody" : "homeClosedCard")}</p>
+              {OPEN ? <a className="home-btn sm" href="/need-food">{L("homeCardFoodCta")}</a> : <a className="home-btn sm" href="/around">{L("closedFind")}</a>}
             </article>
             <article className="home-card g">
               <div className="home-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z" /></svg></div>
@@ -92,6 +98,7 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {OPEN ? (
       <section className="home-section paper">
         <div className="home-wrap home-split">
           <img src="/home/pantry.jpg" alt={L("homePantryAlt")} />
@@ -107,6 +114,7 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+      ) : null}
 
       {needs.length ? (
         <section className="home-section home-tight">
@@ -133,6 +141,7 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {OPEN ? (
       <JsonLd
         data={{
           ...serviceJsonLd({
@@ -164,6 +173,7 @@ export default async function HomePage() {
             : {})
         }}
       />
+      ) : null}
     </main>
   );
 }
