@@ -5,7 +5,7 @@ import { RunNav } from "@/components/run-nav";
 import { requirePantryDesk } from "@/lib/auth/session";
 import { emailsForAudience, listCampaigns, listPromoSends } from "@/lib/db/queries";
 import { facebookShareUrl, mailtoLink, receiveRulesCopy, smsLink, xIntentUrl } from "@/lib/promote/compose";
-import { resendConfigured } from "@/lib/promote/email";
+import { flyerEmailConfigured } from "@/lib/promote/email";
 import { kitFor } from "@/lib/promote/facts";
 import { pantryLineUrl, pantryPublicUrl, plentyOrigin } from "@/lib/public-url";
 import { redirect } from "next/navigation";
@@ -29,7 +29,7 @@ export default async function PromotePage({ searchParams }: { searchParams: Prom
   const give = `${origin}/donate`;
   const waiver = `${origin}/waiver`;
   const line = pantryLineUrl(pantry.slug);
-  const canEmail = resendConfigured();
+  const canEmail = flyerEmailConfigured();
   const igCaptionHint = "Instagram does not let a website post for you. Download the square image, open Instagram, paste the caption.";
 
   return (
@@ -215,7 +215,7 @@ export default async function PromotePage({ searchParams }: { searchParams: Prom
         <h2>Email with the flyer attached</h2>
         <p>
           Send this campaign to the {audience} roster ({roster.length} {roster.length === 1 ? "address" : "addresses"} on file)
-          and/or paste more emails. Each message includes the flyer PDF.
+          and/or paste more emails. Each person gets their own copy with the flyer PDF and an unsubscribe link, and nobody sees who else it went to.
         </p>
         {!canEmail ? (
           <p className="note">Direct send is not configured on this host yet. Use “Open a draft email” below — that still attaches the words. We will not pretend a send succeeded.</p>
@@ -232,6 +232,7 @@ export default async function PromotePage({ searchParams }: { searchParams: Prom
             <span>Subject</span>
             <input className="input" name="subject" defaultValue={kit.emailSubject} />
           </label>
+          <label className="check"><input type="checkbox" name="asked" required /> These people asked this pantry for news by email</label>
         </PostForm>
         <div className="action-row">
           <a className="button" href={mailtoLink(kit.emailSubject, kit.facebook)}>Open a draft email</a>
