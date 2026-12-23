@@ -1,7 +1,7 @@
 import { fail, ok, readJson, requireDeskPantry, str } from "@/lib/api";
 import { getDonation, getTaxProfile, markReceiptSent } from "@/lib/db/queries";
 import { EIN, LEGAL_NAME } from "@/lib/legal/org";
-import { sendCampaignEmail } from "@/lib/promote/email";
+import { sendReceiptEmail } from "@/lib/promote/email";
 import { receiptPdf } from "@/lib/promote/pdf";
 
 export const dynamic = "force-dynamic";
@@ -32,13 +32,12 @@ export async function POST(request: Request) {
         date,
         year
       });
-      await sendCampaignEmail({
+      await sendReceiptEmail({
         pantryId: pantry.id,
-        audience: "donors",
-        to: [{ email, name: gift.contact_name }],
+        to: email,
         subject: `Receipt for your gift to ${pantry.name}`,
         html: `<p>Thank you${gift.contact_name ? `, ${gift.contact_name}` : ""}. We received ${dollars} on ${date}. A PDF receipt is attached for your records. No goods or services were provided in exchange for this gift.</p>`,
-        attachment: { filename: `plenty-receipt-${year}.pdf`, content: pdf, contentType: "application/pdf" }
+        receipt: { filename: `plenty-receipt-${year}.pdf`, content: pdf }
       });
     }
     await markReceiptSent(id);

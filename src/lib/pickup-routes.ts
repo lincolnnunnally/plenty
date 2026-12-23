@@ -97,29 +97,34 @@ export function pickupDeliverLine(
   return names.ally || names.location || input.dest_note || names.pantry || "The pantry";
 }
 
+type OneOutcome = { ok: boolean; error: string; id: string };
+/** `each` is what happened to every address, when they were sent as separate emails. */
+type SendOutcome = OneOutcome & { each?: Record<string, OneOutcome> };
+
 export async function runPlannedSend(input: {
   notice: NoticeKind;
   routed: string[];
   subject: string;
   text: string;
-  send: (args: { to: string[]; cc: string[]; subject: string; text: string }) => Promise<{ ok: boolean; error: string; id: string }>;
+  send: (args: { to: string[]; cc: string[]; subject: string; text: string }) => Promise<SendOutcome>;
   log: (row: { to: string; status: "accepted" | "failed"; providerId: string; error: string; kind: NoticeKind }) => Promise<void>;
 }): Promise<{ ok: boolean; to: string[]; cc: string[] }> {
   const plan = planNoticeRecipients(input.notice, input.routed);
-  let result = { ok: false, error: "not sent", id: "" };
+  let result: SendOutcome = { ok: false, error: "not sent", id: "" };
   try {
     result = await input.send({ to: plan.to, cc: plan.cc, subject: input.subject, text: input.text });
   } catch (err) {
     result = { ok: false, error: err instanceof Error ? err.message : "send failed", id: "" };
   }
-  const status = result.ok ? "accepted" : "failed";
+  const outcome = (to: string): OneOutcome => result.each?.[to] ?? result;
   for (const to of [...plan.to, ...plan.cc]) {
+    const one = outcome(to);
     try {
-      await input.log({ to, status, providerId: result.id, error: result.ok ? "" : result.error, kind: input.notice });
+      await input.log({ to, status: one.ok ? "accepted" : "failed", providerId: one.id, error: one.ok ? "" : one.error, kind: input.notice });
     } catch {
       /* A missing log table must not block the send. */
     }
   }
-  const lincolnReached = result.ok && [...plan.to, ...plan.cc].includes(PICKUP_FALLBACK_EMAIL);
+  const lincolnReached = [...plan.to, ...plan.cc].includes(PICKUP_FALLBACK_EMAIL) && outcome(PICKUP_FALLBACK_EMAIL).ok;
   return { ok: lincolnReached, to: plan.to, cc: plan.cc };
 }

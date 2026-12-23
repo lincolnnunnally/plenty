@@ -2009,6 +2009,15 @@ function validEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
 
+/** Which of these people asked any of our apps to stop (the one shared do-not-contact list). Throws if it cannot be read. */
+export async function emailsStopped(emails: string[]): Promise<Set<string>> {
+  if (!emails.length) return new Set();
+  const client = await sb();
+  const { data, error } = await client.rpc("mail_stopped", { p_people: emails.map((email) => ({ email })) });
+  fail(error);
+  return new Set(((data as { email: string }[]) || []).map((row) => row.email));
+}
+
 export async function emailsForAudience(pantryId: string, audience: string): Promise<{ email: string; name: string }[]> {
   const client = await sb();
   const found = new Map<string, string>();

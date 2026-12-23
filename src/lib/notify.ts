@@ -1,6 +1,7 @@
-import { listPeople, recordPromoSend } from "@/lib/db/queries";
+import { emailsStopped, listPeople, recordPromoSend } from "@/lib/db/queries";
 import { mayText } from "@/lib/cooler";
-import { resendConfigured, resendFrom } from "@/lib/promote/email";
+import { flyerEmailConfigured, resendConfigured } from "@/lib/promote/email";
+import { eachFew, escapeHtml, sendNewsEmail, sendServiceEmail, type MailResult } from "@/lib/shared-mail";
 
 export function twilioConfigured() {
   return Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_PHONE_NUMBER);
@@ -33,28 +34,28 @@ export async function sendSms(to: string, body: string): Promise<{ ok: boolean; 
   return { ok: true, error: "" };
 }
 
+/** The same notice to each person, as separate emails. `each` says what happened to every address. */
 export async function sendNoticeEmail(input: {
   to: string[];
   cc?: string[];
   subject: string;
   text: string;
-}): Promise<{ ok: boolean; error: string; id: string }> {
-  const key = process.env.RESEND_API_KEY;
-  const to = input.to.map((email) => email.trim()).filter(Boolean);
-  const cc = (input.cc || []).map((email) => email.trim()).filter(Boolean);
-  if (!to.length) return { ok: false, error: "No recipient.", id: "" };
-  if (!key) return { ok: false, error: "Email sending is not configured.", id: "" };
-  const html = `<p style="font-family:Georgia,serif;font-size:16px;line-height:1.5;white-space:pre-wrap">${input.text.replace(/</g, "<")}</p>`;
-  const body: Record<string, unknown> = { from: resendFrom(), to, subject: input.subject, html, text: input.text };
-  if (cc.length) body.cc = cc;
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body)
-  });
-  const payload = (await res.json().catch(() => ({}))) as { id?: string; message?: string; error?: { message?: string } };
-  if (!res.ok) return { ok: false, error: payload.error?.message || payload.message || `Resend ${res.status}`, id: "" };
-  return { ok: true, error: "", id: String(payload.id || "") };
+}): Promise<{ ok: boolean; error: string; id: string; each: Record<string, MailResult> }> {
+  const people = [...new Set([...input.to, ...(input.cc || [])].map((email) => email.trim()).filter(Boolean))];
+  if (!people.length) return { ok: false, error: "No recipient.", id: "", each: {} };
+  const results = await eachFew(people, (to) => sendServiceEmail(noticeMail(to, input.subject, input.text)));
+  const bad = results.find((r) => !r.ok);
+  return {
+    ok: results.some((r) => r.ok),
+    error: bad?.error || "",
+    id: results.find((r) => r.ok)?.id || "",
+    each: Object.fromEntries(people.map((to, i) => [to, results[i]]))
+  };
+}
+
+function noticeMail(to: string, subject: string, text: string) {
+  const html = `<p style="font-family:Georgia,serif;font-size:16px;line-height:1.5;white-space:pre-wrap">${escapeHtml(text)}</p>`;
+  return { to, subject, html, text };
 }
 
 export async function sendPlainEmail(to: string, subject: string, text: string): Promise<{ ok: boolean; error: string; id: string }> {
@@ -69,19 +70,29 @@ export async function notifyPeople(input: {
   subject: string;
   text: string;
   audience: string;
+  /** Pantry news rather than a notice about something they signed up for: it carries an unsubscribe link. */
+  news?: boolean;
 }): Promise<{ emailed: number; texted: number; failed: number; detail: string }> {
   let emailed = 0;
   let texted = 0;
   let failed = 0;
   const errors: string[] = [];
-  const mailReady = resendConfigured();
+  const mailReady = input.news ? flyerEmailConfigured() : resendConfigured();
+  // If the do-not-contact list cannot be read, news goes to nobody by email. Texts are separate.
+  let off: Set<string> | null = new Set();
+  if (input.news && mailReady) {
+    off = await emailsStopped(input.people.map((p) => (p.email || "").trim().toLowerCase()).filter(Boolean)).catch(() => null);
+    if (!off) errors.push("Could not check who asked us to stop, so no email went out.");
+  }
   const smsReady = twilioConfigured();
   if (!mailReady && input.people.some((p) => p.email)) errors.push("Email sending is not configured on this host.");
   if (!smsReady && input.people.some((p) => p.phone)) errors.push("SMS is not configured on this host. Email still goes out.");
   for (const person of input.people) {
     let reached = false;
-    if (person.email && mailReady) {
-      const r = await sendPlainEmail(person.email, input.subject, input.text);
+    if (person.email && mailReady && off && !off.has(person.email.trim().toLowerCase())) {
+      const r = input.news
+        ? await sendNewsEmail(noticeMail(person.email, input.subject, input.text), new Date())
+        : await sendPlainEmail(person.email, input.subject, input.text);
       if (r.ok) {
         emailed += 1;
         reached = true;
@@ -180,6 +191,7 @@ export async function notifyNeighbors(input: {
     })),
     subject: input.subject,
     text: input.text,
-    audience: "neighbors"
+    audience: "neighbors",
+    news: true
   });
 }
