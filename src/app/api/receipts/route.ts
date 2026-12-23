@@ -3,6 +3,7 @@ import { getDonation, getTaxProfile, markReceiptSent } from "@/lib/db/queries";
 import { EIN, LEGAL_NAME } from "@/lib/legal/org";
 import { sendReceiptEmail } from "@/lib/promote/email";
 import { receiptPdf } from "@/lib/promote/pdf";
+import { escapeHtml } from "@/lib/shared-mail";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
         pantryId: pantry.id,
         to: email,
         subject: `Receipt for your gift to ${pantry.name}`,
-        html: `<p>Thank you${gift.contact_name ? `, ${gift.contact_name}` : ""}. We received ${dollars} on ${date}. A PDF receipt is attached for your records. No goods or services were provided in exchange for this gift.</p>`,
+        html: `<p>Thank you${gift.contact_name ? `, ${escapeHtml(gift.contact_name)}` : ""}. We received ${dollars} on ${date}. A PDF receipt is attached for your records. No goods or services were provided in exchange for this gift.</p>`,
         receipt: { filename: `plenty-receipt-${year}.pdf`, content: pdf }
       });
     }
