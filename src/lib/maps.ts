@@ -1,3 +1,5 @@
+import { findPlace } from "./place-lookup";
+
 export type MapPlace = {
   id: string;
   name: string;
@@ -78,18 +80,11 @@ export async function geocodePlace(place: {
   if (!q || q.length < 8) return null;
   if (geocodeCache.has(q)) return geocodeCache.get(q) || null;
   try {
-    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`;
-    const res = await fetch(url, {
-      headers: { "User-Agent": "PlentyPantryMap/1.0 (lincoln@unitedundergod.org)" },
-      signal: AbortSignal.timeout(8000)
-    });
-    const data = (await res.json()) as { lat: string; lon: string }[];
-    const hit = data?.[0];
-    const coords = hit ? { lat: Number(hit.lat), lon: Number(hit.lon) } : null;
-    geocodeCache.set(q, coords && Number.isFinite(coords.lat) ? coords : null);
-    return geocodeCache.get(q) || null;
+    const hit = await findPlace("plenty", { q, public: true }); // pantries are on our public map
+    const coords = hit && { lat: hit.lat, lon: hit.lng };
+    geocodeCache.set(q, coords);
+    return coords;
   } catch {
-    geocodeCache.set(q, null);
-    return null;
+    return null; // could not ask: try again next time
   }
 }
